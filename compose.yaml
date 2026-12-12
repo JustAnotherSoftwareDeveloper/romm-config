@@ -2,7 +2,7 @@ name: romm
 
 services:
   romm:
-    image: rommapp/romm:4.9.2
+    image: rommapp/romm:5.5.2
     container_name: romm
     restart: "no" # systemd owns the lifecycle
     env_file:
