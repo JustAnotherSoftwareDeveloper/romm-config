@@ -55,7 +55,7 @@ if [[ ! -f $dest/.managed-by-romm-config ]]; then
     for unit in "${unit_names[@]}"; do
         [[ ! -e $units/$unit ]] || die "Existing unmanaged unit: $unit"
     done
-    for cname in romm romm-db romm-permissions; do
+    for cname in romm romm-db romm-permissions romm-webstation; do
         if docker container inspect "$cname" >/dev/null 2>&1; then
             die "Existing unmanaged container '$cname' found. Stop and remove the old stack (docker compose down, WITHOUT -v) before running setup.sh"
         fi
@@ -108,9 +108,25 @@ done
 db_vol=$(env_get ROMM_DB_VOLUME "$dest/.env")
 res_vol=$(env_get ROMM_RESOURCES_VOLUME "$dest/.env")
 redis_vol=$(env_get ROMM_REDIS_VOLUME "$dest/.env")
+ws_vol=$(env_get ROMM_WEBSTATION_CONFIG_VOLUME "$dest/.env")
 db_vol=${db_vol:-romm-mysql-data}
 res_vol=${res_vol:-romm-resources}
 redis_vol=${redis_vol:-romm-redis-data}
+ws_vol=${ws_vol:-romm-webstation-config}
+
+profiles=$(env_get COMPOSE_PROFILES "$dest/.env")
+streaming_enabled=0
+if [[ ",${profiles}," == *",streaming,"* ]]; then
+    streaming_enabled=1
+    broker_secret=$(env_get STREAMING_BROKER_SECRET "$dest/.env")
+    [[ -n "$broker_secret" ]] ||
+        die "COMPOSE_PROFILES includes 'streaming' — set STREAMING_BROKER_SECRET in $dest/.env and rerun"
+    [[ -e /dev/nvidia-modeset ]] ||
+        die "Emulator streaming requires /dev/nvidia-modeset on the host"
+    if ! docker info --format '{{.Runtimes}}' 2>/dev/null | grep -qi nvidia; then
+        die "NVIDIA Container Toolkit is not configured in Docker. Install nvidia-container-toolkit and run: sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker"
+    fi
+fi
 
 if (( is_first_install )); then
     for vol in "$db_vol" "$res_vol" "$redis_vol"; do
@@ -129,6 +145,13 @@ else
     done
 fi
 
+if (( streaming_enabled )); then
+    if ! docker volume inspect "$ws_vol" >/dev/null 2>&1; then
+        printf 'Creating Docker volume for webstation streaming: %s\n' "$ws_vol"
+        docker volume create "$ws_vol" >/dev/null
+    fi
+fi
+
 # Ensure the shared external Traefik proxy network exists.
 if ! docker network inspect proxy >/dev/null 2>&1; then
     docker network create proxy >/dev/null
@@ -144,8 +167,8 @@ done
 cd "$dest"
 docker compose config --quiet
 
-# Pull any pinned image not yet available locally.
-for img in $(awk '$1 == "image:" {print $2}' "$dest/compose.yaml"); do
+# Pull any pinned image for active profiles not yet available locally.
+for img in $(docker compose config --images); do
     if ! docker image inspect "$img" >/dev/null 2>&1; then
         docker pull "$img"
     fi

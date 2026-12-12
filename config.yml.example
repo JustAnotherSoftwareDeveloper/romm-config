@@ -44,3 +44,34 @@ scan:
     media:
       thumbnail: box3d
       image: miximage
+
+# Optional server-side Emulator Streaming (requires COMPOSE_PROFILES=streaming in .env).
+# Proxied onto RomM's own origin at /streaming for same-origin WebRTC & gamepad support.
+# STREAMING_BROKER_SECRET from .env is used automatically for broker auth.
+# streaming:
+#   enabled: true
+#   containers:
+#     - protocol: webstation
+#       host: /streaming
+#       broker_host: http://romm-webstation:3000
+#       subfolder: /streaming
+#       label: Emulation Station
+#       platforms:
+#         dc: flycast
+#         3ds: azahar
+#         psx: duckstation
+#         psp: ppsspp
+#         ps2:
+#           emulator: pcsx2
+#           memory_card_sync: true
+#         ngc:
+#           emulator: dolphin
+#           memory_card_sync: true
+#         wii: dolphin
+#         n64: retroarch
+#         nds: retroarch
+#         snes: retroarch
+#         nes: retroarch
+#         gba: retroarch
+#         msx: retroarch
+#         msx2: retroarch

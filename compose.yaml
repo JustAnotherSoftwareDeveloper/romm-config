@@ -116,6 +116,49 @@ services:
         max-size: "5m"
         max-file: "3"
 
+  # Optional server-side native emulator streaming (Selkies WebRTC + romm-broker).
+  # Enable by setting COMPOSE_PROFILES=streaming and STREAMING_BROKER_SECRET in .env.
+  # Requires an amd64 host with NVIDIA Container Toolkit configured for Docker.
+  romm-webstation:
+    image: lscr.io/linuxserver/webstation:romm
+    platform: linux/amd64
+    container_name: romm-webstation
+    profiles:
+      - streaming
+    restart: "no" # systemd owns the lifecycle
+    shm_size: "1gb"
+    environment:
+      PUID: "${ROMM_LIBRARY_UID:-1000}"
+      PGID: "${ROMM_LIBRARY_GID:-1000}"
+      TZ: "${TZ:-Etc/UTC}"
+      SUBFOLDER: "/streaming/"
+      BROKER_SECRET: "${STREAMING_BROKER_SECRET:-}"
+    devices:
+      - /dev/nvidia-modeset:/dev/nvidia-modeset
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [compute, video, graphics, utility]
+    volumes:
+      - romm_webstation_config:/config
+      - ${ROMM_LIBRARY_PATH:?ROMM_LIBRARY_PATH must be set}:/romm/library:ro
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.romm-streaming.rule=Host(`${ROMM_HOST:?ROMM_HOST must be set}`) && PathPrefix(`/streaming`)"
+      - "traefik.http.routers.romm-streaming.entrypoints=websecure"
+      - "traefik.http.services.romm-streaming.loadbalancer.server.port=3000"
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   romm_mysql_data:
     name: ${ROMM_DB_VOLUME:-romm-mysql-data}
@@ -125,6 +168,9 @@ volumes:
     external: true
   romm_redis_data:
     name: ${ROMM_REDIS_VOLUME:-romm-redis-data}
+    external: true
+  romm_webstation_config:
+    name: ${ROMM_WEBSTATION_CONFIG_VOLUME:-romm-webstation-config}
     external: true
 
 networks:

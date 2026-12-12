@@ -60,6 +60,13 @@ check_updates() {
 
     printf 'RomM:    pinned=%-14s latest=%s\n' "$cur_romm" "$latest_romm"
     printf 'MariaDB: pinned=%s (minor series)\n' "$cur_db"
+    if [[ -f "$dest/.env" ]]; then
+        local profiles
+        profiles=$(env_get COMPOSE_PROFILES "$dest/.env")
+        if [[ ",${profiles}," == *",streaming,"* ]]; then
+            printf 'Streaming: enabled (lscr.io/linuxserver/webstation:romm, refreshed on --apply)\n'
+        fi
+    fi
 
     python3 - "$cur_romm" "$latest_romm" "$release_url" <<'PY'
 import re, sys
@@ -149,9 +156,9 @@ apply_update() {
         printf 'Warning: romm-db is not currently running; skipping pre-update dump.\n' >&2
     fi
 
-    # Pre-pull pinned images from the checkout's compose.yaml.
+    # Pre-pull images for active Compose profiles (respects COMPOSE_PROFILES in /opt/romm/.env).
     local img
-    for img in $(awk '$1 == "image:" {print $2}' "$src/compose.yaml"); do
+    for img in $(docker compose --project-directory "$dest" -f "$src/compose.yaml" config --images); do
         docker pull "$img"
     done
 

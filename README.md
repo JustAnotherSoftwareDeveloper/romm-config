@@ -7,6 +7,7 @@ Self-host [RomM](https://github.com/rommapp/romm) on Linux with Docker Compose, 
 - **Application (`romm`):** Explicitly pinned `rommapp/romm` release attached to the internal `backend` network and the shared external `proxy` network (routed by Traefik via Docker labels).
 - **Database (`romm-db`):** Explicitly pinned `mariadb:12.3` minor series attached **only** to the `internal: true` `backend` network (no access to Traefik and no outbound internet access).
 - **Permissions helper (`romm-permissions`):** Lightweight `alpine:3.21` container running `inotifywait` to normalize `gamelist.xml` and exported platform `assets/` ownership to `ROMM_LIBRARY_UID:ROMM_LIBRARY_GID`. Isolated on Compose's `default` network (cannot reach `romm-db` or `proxy`).
+- **Optional Emulator Streaming (`romm-webstation`, `streaming` profile):** Disabled by default. When enabled (`COMPOSE_PROFILES=streaming`), runs `lscr.io/linuxserver/webstation:romm` (Selkies WebRTC desktop + native emulators + `romm-broker`) with NVIDIA GPU acceleration, reverse-proxied onto RomM's own origin at `/streaming` via Traefik (no host ports published, isolated from `romm-db`).
 - **Storage separation (public repo, private data):**
   - Git tracks only deployment templates (`compose.yaml`, `setup.sh`, `update.sh`, `systemd/*`, `.env.example`, `config.yml.example`).
   - Secrets, hostnames, and host paths live strictly in `/opt/romm/.env` (`0600`, root-owned, never committed).
@@ -86,6 +87,36 @@ Before bumping `rommapp/romm` from `4.9.2` to `5.5.2+`:
 2. Ensure `/opt/romm/.env` has no unquoted empty values (`KEY=""` if intentionally blank).
 3. Update `image: rommapp/romm:5.5.2` in `compose.yaml` and run `sudo bash update.sh --apply`.
 4. Do not interrupt `systemctl restart romm.service` while database migrations run (`sudo journalctl -u romm.service -f` to watch progress).
+
+## Optional: Server-side Emulator Streaming (NVIDIA GPU)
+
+RomM 5.1+ supports streaming native emulators (Flycast, Azahar, DuckStation, PPSSPP, PCSX2, Dolphin, RPCS3, RetroArch, etc.) from the host using `lscr.io/linuxserver/webstation:romm`. It is opt-in via the Compose `streaming` profile so hosts without a GPU are unaffected.
+
+1. Install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and configure Docker:
+   ```bash
+   sudo nvidia-ctk runtime configure --runtime=docker
+   sudo systemctl restart docker
+   ```
+2. Add the streaming settings to `/opt/romm/.env`:
+   ```bash
+   COMPOSE_PROFILES=streaming
+   STREAMING_BROKER_SECRET=<output of: openssl rand -hex 32>
+   ROMM_WEBSTATION_CONFIG_VOLUME=romm-webstation-config
+   ```
+3. Add the `streaming:` block (see `config.yml.example`) to your local `${ROMM_CONFIG_PATH}/config.yml`, pointing `host: /streaming`, `subfolder: /streaming`, and `broker_host: http://romm-webstation:3000`.
+4. Reapply the deployment:
+   ```bash
+   cd romm-config
+   sudo bash setup.sh
+   ```
+5. Verify GPU acceleration inside the container (should name your GPU, not `llvmpipe`):
+   ```bash
+   docker exec romm-webstation vkcube --c 1
+   ```
+
+Notes:
+- Streaming runs on the **same origin** as RomM (`https://${ROMM_HOST}/streaming`), so pointer events, fullscreen, and gamepads work without cross-origin iframe restrictions.
+- Native emulators launch extracted ROM files (`.zip` archives must be extracted to stream; zipped retro ROMs still play in-browser via EmulatorJS).
 
 ## Operations
 
