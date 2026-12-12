@@ -1,0 +1,46 @@
+# Example RomM configuration file.
+# Copy to ${ROMM_CONFIG_PATH}/config.yml on your host and customize for your library.
+# Keep your live config.yml local; this file is a public reference template.
+
+# Required by RomM 5.3+ (ignored by 4.x): explicitly declare your library layout.
+# See https://docs.romm.app/latest/getting-started/folder-structure/
+filesystem:
+  structure:
+    default: "roms/{platform}/{game}"
+    firmware: "bios/{platform}"
+
+system:
+  platforms:
+    arcade: arcade
+    gb: gb
+    gba: gba
+    gbc: gbc
+    n64: n64
+    nds: nds
+    nes: nes
+    snes: snes
+    psx: psx
+    psp: psp
+
+scan:
+  priority:
+    metadata:
+      - hasheous
+      - launchbox
+      - gamelist
+      - igdb
+      - ss
+      - moby
+      - ra
+    artwork:
+      - hasheous
+      - launchbox
+      - igdb
+      - ss
+      - moby
+      - ra
+  gamelist:
+    export: true
+    media:
+      thumbnail: box3d
+      image: miximage

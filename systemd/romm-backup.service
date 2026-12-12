@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up RomM MariaDB database and config.yml
+Requires=docker.service
+After=docker.service romm.service
+ConditionPathExists=/opt/romm/update.sh
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/romm
+ExecStart=/usr/bin/bash /opt/romm/update.sh --backup
+TimeoutStartSec=10min

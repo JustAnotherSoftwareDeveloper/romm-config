@@ -1,0 +1,135 @@
+name: romm
+
+services:
+  romm:
+    image: rommapp/romm:4.9.2
+    container_name: romm
+    restart: "no" # systemd owns the lifecycle
+    env_file:
+      - .env
+    environment:
+      DB_HOST: romm-db
+      DB_NAME: ${MARIADB_DATABASE:-romm}
+      DB_USER: ${MARIADB_USER:-romm-user}
+      DB_PASSWD: ${MARIADB_PASSWORD:?MARIADB_PASSWORD must be set}
+      ROMM_AUTH_SECRET_KEY: ${ROMM_AUTH_SECRET_KEY:?ROMM_AUTH_SECRET_KEY must be set}
+      HASHEOUS_API_ENABLED: "${HASHEOUS_API_ENABLED:-true}"
+      PLAYMATCH_API_ENABLED: "${PLAYMATCH_API_ENABLED:-true}"
+      HLTB_API_ENABLED: "${HLTB_API_ENABLED:-true}"
+    volumes:
+      - romm_resources:/romm/resources
+      - romm_redis_data:/redis-data
+      - ${ROMM_LIBRARY_PATH:?ROMM_LIBRARY_PATH must be set}:/romm/library
+      - ${ROMM_ASSETS_PATH:?ROMM_ASSETS_PATH must be set}:/romm/assets
+      - ${ROMM_CONFIG_PATH:?ROMM_CONFIG_PATH must be set}:/romm/config
+    networks:
+      - backend
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.romm.rule=Host(`${ROMM_HOST:?ROMM_HOST must be set}`)"
+      - "traefik.http.routers.romm.entrypoints=websecure"
+      - "traefik.http.services.romm.loadbalancer.server.port=8080"
+    depends_on:
+      romm-db:
+        condition: service_healthy
+        restart: true
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  romm-db:
+    image: mariadb:12.3
+    container_name: romm-db
+    restart: "no" # systemd owns the lifecycle
+    env_file:
+      - .env
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD must be set}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-romm}
+      MARIADB_USER: ${MARIADB_USER:-romm-user}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?MARIADB_PASSWORD must be set}
+    volumes:
+      - romm_mysql_data:/var/lib/mysql
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 30s
+      start_interval: 10s
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # RomM exports gamelist.xml as root. Normalize each completed export so the
+  # host library remains portable and accessible outside Docker.
+  romm-permissions:
+    image: alpine:3.21
+    container_name: romm-permissions
+    restart: "no" # systemd owns the lifecycle
+    environment:
+      LIBRARY_UID: "${ROMM_LIBRARY_UID:-1000}"
+      LIBRARY_GID: "${ROMM_LIBRARY_GID:-1000}"
+    volumes:
+      - ${ROMM_LIBRARY_PATH:?ROMM_LIBRARY_PATH must be set}:/romm/library
+    networks:
+      - default
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        apk add --no-cache inotify-tools
+        normalize() {
+          platform_dir="$$1"
+          gamelist="$$platform_dir/gamelist.xml"
+          [ -f "$$gamelist" ] || return
+          chown "$$LIBRARY_UID:$$LIBRARY_GID" "$$gamelist"
+          chmod 664 "$$gamelist"
+          if [ -d "$$platform_dir/assets" ]; then
+            chown -R "$$LIBRARY_UID:$$LIBRARY_GID" "$$platform_dir/assets"
+            find "$$platform_dir/assets" -type d -exec chmod 775 {} +
+            find "$$platform_dir/assets" -type f -exec chmod 664 {} +
+          fi
+        }
+        for platform_dir in /romm/library/roms/*; do
+          [ -d "$$platform_dir" ] && normalize "$$platform_dir"
+        done
+        inotifywait -m -r -e close_write,moved_to --format '%w%f' /romm/library/roms |
+        while IFS= read -r path; do
+          case "$$path" in
+            */gamelist.xml) normalize "$${path%/gamelist.xml}" ;;
+          esac
+        done
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  romm_mysql_data:
+    name: ${ROMM_DB_VOLUME:-romm-mysql-data}
+    external: true # Never let Compose delete the MariaDB database volume
+  romm_resources:
+    name: ${ROMM_RESOURCES_VOLUME:-romm-resources}
+    external: true
+  romm_redis_data:
+    name: ${ROMM_REDIS_VOLUME:-romm-redis-data}
+    external: true
+
+networks:
+  backend:
+    internal: true # Database stays strictly isolated from Traefik and the internet
+  proxy:
+    name: proxy
+    external: true

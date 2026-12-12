@@ -1,0 +1,26 @@
+[Unit]
+Description=RomM game library manager (Docker Compose)
+Requires=docker.service local-fs.target
+PartOf=docker.service
+Wants=network-online.target
+After=docker.service local-fs.target network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+WorkingDirectory=/opt/romm
+ExecStartPre=/usr/bin/bash /opt/romm/update.sh --check-paths
+ExecStartPre=/usr/bin/docker compose config --quiet
+ExecStart=/usr/bin/docker compose up --pull never --exit-code-from romm
+# Wait for /api/heartbeat while allowing long first-start database migrations.
+# Fail fast if docker compose up ($MAINPID) exits during startup/migration.
+ExecStartPost=/bin/sh -c 'while true; do /usr/bin/docker exec romm curl -fsS http://127.0.0.1:8080/api/heartbeat >/dev/null 2>&1 && exit 0; if [ -n "${MAINPID:-}" ] && ! kill -0 "$MAINPID" 2>/dev/null; then echo "docker compose exited before romm became healthy" >&2; exit 1; fi; sleep 3; done'
+ExecStop=/usr/bin/docker compose stop --timeout 60
+ExecStopPost=-/usr/bin/docker compose stop --timeout 60
+Restart=always
+RestartSec=10s
+TimeoutStartSec=30min
+TimeoutStopSec=90s
+
+[Install]
+WantedBy=multi-user.target docker.service

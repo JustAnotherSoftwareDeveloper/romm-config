@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+config.yml
+backups/
+*.sql
+*.sql.gz
+*.bak

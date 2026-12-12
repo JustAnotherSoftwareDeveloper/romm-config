@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for upstream RomM releases (read-only)
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/opt/romm/update.sh
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/romm
+ExecStart=/usr/bin/bash /opt/romm/update.sh --check
+TimeoutStartSec=2min

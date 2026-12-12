@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly RomM MariaDB and config backup
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00
+Persistent=true
+Unit=romm-backup.service
+
+[Install]
+WantedBy=timers.target

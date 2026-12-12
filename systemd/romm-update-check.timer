@@ -1,0 +1,10 @@
+[Unit]
+Description=Monthly RomM upstream release check
+
+[Timer]
+OnCalendar=*-*-01 04:30:00
+Persistent=true
+Unit=romm-update-check.service
+
+[Install]
+WantedBy=timers.target
