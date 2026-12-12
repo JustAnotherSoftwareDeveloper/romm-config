@@ -125,6 +125,7 @@ services:
     container_name: romm-webstation
     profiles:
       - streaming
+    runtime: nvidia
     restart: "no" # systemd owns the lifecycle
     shm_size: "1gb"
     environment:
@@ -133,16 +134,11 @@ services:
       TZ: "${TZ:-Etc/UTC}"
       SUBFOLDER: "/streaming/"
       BROKER_SECRET: "${STREAMING_BROKER_SECRET:-}"
+      NVIDIA_VISIBLE_DEVICES: "all"
+      NVIDIA_DRIVER_CAPABILITIES: "all"
     devices:
       - /dev/dri:/dev/dri
       - /dev/nvidia-modeset:/dev/nvidia-modeset
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [compute, video, graphics, utility]
     volumes:
       - romm_webstation_config:/config
       - ${ROMM_LIBRARY_PATH:?ROMM_LIBRARY_PATH must be set}:/romm/library:ro
