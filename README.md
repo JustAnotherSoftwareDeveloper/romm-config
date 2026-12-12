@@ -92,9 +92,10 @@ Before bumping `rommapp/romm` from `4.9.2` to `5.5.2+`:
 
 RomM 5.1+ supports streaming native emulators (Flycast, Azahar, DuckStation, PPSSPP, PCSX2, Dolphin, RPCS3, RetroArch, etc.) from the host using `lscr.io/linuxserver/webstation:romm`. It is opt-in via the Compose `streaming` profile so hosts without a GPU are unaffected.
 
-1. Install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and configure Docker:
+1. Install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and configure Docker (including `no-cgroups=true` so `systemd` cgroup v2 reloads do not break NVML inside long-running containers):
    ```bash
    sudo nvidia-ctk runtime configure --runtime=docker
+   sudo nvidia-ctk config --in-place --set nvidia-container-cli.no-cgroups=true
    sudo systemctl restart docker
    ```
 2. Add the streaming settings to `/opt/romm/.env`:

@@ -134,6 +134,7 @@ services:
       SUBFOLDER: "/streaming/"
       BROKER_SECRET: "${STREAMING_BROKER_SECRET:-}"
     devices:
+      - /dev/dri:/dev/dri
       - /dev/nvidia-modeset:/dev/nvidia-modeset
     deploy:
       resources:
