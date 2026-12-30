@@ -89,7 +89,7 @@ chown root:root "$dest/.env"
 host=$(env_get ROMM_HOST "$dest/.env")
 [[ $host =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]] ||
     die "Set ROMM_HOST (e.g. romm.<subdomain>.duckdns.org) in $dest/.env and rerun"
-[[ "$host" != "romm.your-subdomain.duckdns.org" ]] ||
+[[ "$host" != "romm.your-subdomain.duckdns.org" && "$host" != "romm.your-private-subdomain.duckdns.org" ]] ||
     die "Replace placeholder ROMM_HOST in $dest/.env and rerun"
 
 for secret_key in ROMM_AUTH_SECRET_KEY MARIADB_ROOT_PASSWORD MARIADB_PASSWORD; do

@@ -4,10 +4,10 @@ Self-host [RomM](https://github.com/rommapp/romm) on Linux with Docker Compose, 
 
 ## Architecture
 
-- **Application (`romm`):** Explicitly pinned `rommapp/romm` release attached to the internal `backend` network and the shared external `proxy` network (routed by Traefik via Docker labels).
+- **Application (`romm`):** Explicitly pinned `rommapp/romm` release attached to the internal `backend` network and the shared external `proxy` network. Declares `homelab.ingress=private`, `traefik.docker.network=proxy`, and `entrypoints=websecure` so it binds exclusively to the private Tailscale Traefik plane and never joins `proxy-public` or `publicsecure`.
 - **Database (`romm-db`):** Explicitly pinned `mariadb:12.3` minor series attached **only** to the `internal: true` `backend` network (no access to Traefik and no outbound internet access).
 - **Permissions helper (`romm-permissions`):** Lightweight `alpine:3.21` container running `inotifywait` to normalize `gamelist.xml` and exported platform `assets/` ownership to `ROMM_LIBRARY_UID:ROMM_LIBRARY_GID`. Isolated on Compose's `default` network (cannot reach `romm-db` or `proxy`).
-- **Optional Emulator Streaming (`romm-webstation`, `streaming` profile):** Disabled by default. When enabled (`COMPOSE_PROFILES=streaming`), runs `lscr.io/linuxserver/webstation:romm` (Selkies WebRTC desktop + native emulators + `romm-broker`) with NVIDIA GPU acceleration, reverse-proxied onto RomM's own origin at `/streaming` via Traefik (no host ports published, isolated from `romm-db`).
+- **Optional Emulator Streaming (`romm-webstation`, `streaming` profile):** Disabled by default. When enabled (`COMPOSE_PROFILES=streaming`), runs `lscr.io/linuxserver/webstation:romm` (Selkies WebRTC desktop + native emulators + `romm-broker`) with NVIDIA GPU acceleration, reverse-proxied onto RomM's own private Tailscale origin at `/streaming` via Traefik (`homelab.ingress=private`, `traefik.docker.network=proxy`, `entrypoints=websecure`, zero host ports published, isolated from `romm-db`).
 - **Storage separation (public repo, private data):**
   - Git tracks only deployment templates (`compose.yaml`, `setup.sh`, `update.sh`, `systemd/*`, `.env.example`, `config.yml.example`).
   - Secrets, hostnames, and host paths live strictly in `/opt/romm/.env` (`0600`, root-owned, never committed).

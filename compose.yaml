@@ -27,6 +27,8 @@ services:
       - proxy
     labels:
       - "traefik.enable=true"
+      - "homelab.ingress=private"
+      - "traefik.docker.network=proxy"
       - "traefik.http.routers.romm.rule=Host(`${ROMM_HOST:?ROMM_HOST must be set}`)"
       - "traefik.http.routers.romm.entrypoints=websecure"
       - "traefik.http.services.romm.loadbalancer.server.port=8080"
@@ -146,6 +148,8 @@ services:
       - proxy
     labels:
       - "traefik.enable=true"
+      - "homelab.ingress=private"
+      - "traefik.docker.network=proxy"
       - "traefik.http.routers.romm-streaming.rule=Host(`${ROMM_HOST:?ROMM_HOST must be set}`) && PathPrefix(`/streaming`)"
       - "traefik.http.routers.romm-streaming.entrypoints=websecure"
       - "traefik.http.services.romm-streaming.loadbalancer.server.port=3000"
