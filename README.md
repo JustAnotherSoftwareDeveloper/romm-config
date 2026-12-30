@@ -159,7 +159,7 @@ config.yml.example               # Reference RomM config template
 .gitignore                       # Excludes .env, live config.yml, and SQL backups
 setup.sh                         # Idempotent root installer staging to /opt/romm
 update.sh                        # --check, --backup, --apply, --restore, --check-paths
-LICENSE                          # MIT
+LICENSE                          # Personal Use Only License
 systemd/
   romm.service                   # Foreground Compose lifecycle with mount & migration-safe startup checks
   romm-backup.service            # Logical MariaDB dump + config.yml snapshot
